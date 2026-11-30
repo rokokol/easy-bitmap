@@ -62,7 +62,7 @@ POSSIBILITY OF SUCH DAMAGE.
 #define pgm_read_pointer(addr) ((void *)pgm_read_word(addr))
 #endif
 
-inline GFXglyph *pgm_read_glyph_ptr(const GFXfont *gfxFont, uint8_t c) {
+inline GFXglyph *pgm_read_glyph_ptr(const GFXfont *gfxFont, uint16_t c) {
 #ifdef __AVR__
   return &(((GFXglyph *)pgm_read_pointer(&gfxFont->glyph))[c]);
 #else
@@ -116,6 +116,7 @@ Adafruit_GFX::Adafruit_GFX(int16_t w, int16_t h) : WIDTH(w), HEIGHT(h) {
   textcolor = textbgcolor = 0xFFFF;
   wrap = true;
   _cp437 = false;
+  _utf8 = false;
   gfxFont = NULL;
 }
 
@@ -1485,15 +1486,16 @@ void Adafruit_GFX::drawRGBBitmap(int16_t x, int16_t y, uint16_t *bitmap,
    @brief   Draw a single character
     @param    x   Bottom left corner x coordinate
     @param    y   Bottom left corner y coordinate
-    @param    c   The 8-bit font-indexed character (likely ascii)
+    @param    c   The font-indexed character (likely ascii, or a code
+                  point with utf8() on)
     @param    color 16-bit 5-6-5 Color to draw character with
     @param    bg 16-bit 5-6-5 Color to fill background with (if same as color,
    no background)
     @param    size  Font magnification level, 1 is 'original' size
 */
 /**************************************************************************/
-void Adafruit_GFX::drawChar(int16_t x, int16_t y, unsigned char c,
-                            uint16_t color, uint16_t bg, uint8_t size) {
+void Adafruit_GFX::drawChar(int16_t x, int16_t y, uint16_t c, uint16_t color,
+                            uint16_t bg, uint8_t size) {
   drawChar(x, y, c, color, bg, size, size);
 }
 
@@ -1503,7 +1505,8 @@ void Adafruit_GFX::drawChar(int16_t x, int16_t y, unsigned char c,
    @brief   Draw a single character
     @param    x   Bottom left corner x coordinate
     @param    y   Bottom left corner y coordinate
-    @param    c   The 8-bit font-indexed character (likely ascii)
+    @param    c   The font-indexed character (likely ascii, or a code
+                  point with utf8() on)
     @param    color 16-bit 5-6-5 Color to draw character with
     @param    bg 16-bit 5-6-5 Color to fill background with (if same as color,
    no background)
@@ -1511,11 +1514,16 @@ void Adafruit_GFX::drawChar(int16_t x, int16_t y, unsigned char c,
     @param    size_y  Font magnification level in Y-axis, 1 is 'original' size
 */
 /**************************************************************************/
-void Adafruit_GFX::drawChar(int16_t x, int16_t y, unsigned char c,
-                            uint16_t color, uint16_t bg, uint8_t size_x,
-                            uint8_t size_y) {
+void Adafruit_GFX::drawChar(int16_t x, int16_t y, uint16_t c, uint16_t color,
+                            uint16_t bg, uint8_t size_x, uint8_t size_y) {
+
+  if (!_utf8)
+    c &= 0xFF; // A signed char arrives sign-extended, keep the old 8 bits
 
   if (!gfxFont) { // 'Classic' built-in font
+
+    if (c > 255)
+      return; // The built-in font has 256 characters
 
     if ((x >= _width) ||              // Clip right
         (y >= _height) ||             // Clip bottom
@@ -1572,7 +1580,7 @@ void Adafruit_GFX::drawChar(int16_t x, int16_t y, unsigned char c,
     // newlines, returns, non-printable characters, etc.  Calling
     // drawChar() directly with 'bad' characters of font may cause mayhem!
 
-    c -= (uint8_t)pgm_read_word(&gfxFont->first);
+    c -= pgm_read_word(&gfxFont->first);
     GFXglyph *glyph = pgm_read_glyph_ptr(gfxFont, c);
     uint8_t *bitmap = pgm_read_bitmap_ptr(gfxFont);
 
@@ -1632,15 +1640,61 @@ void Adafruit_GFX::drawChar(int16_t x, int16_t y, unsigned char c,
 
   } // End classic vs custom font
 }
+
+/**************************************************************************/
+/*!
+    @brief  Decode UTF-8 one byte at a time.
+    @param  c  The next byte of UTF-8 text.
+    @returns   The code point once a character is complete. 0 while more
+               bytes are needed, and for code points above U+FFFF or invalid
+               bytes, which draw nothing.
+*/
+/**************************************************************************/
+uint16_t Adafruit_GFX::decodeUTF8(uint8_t c) {
+  if (c < 0x80) { // ASCII
+    decoderState = 0;
+    return c;
+  }
+  if ((c & 0xC0) == 0x80) { // Continuation byte
+    if (decoderState == 0)
+      return 0; // Not part of a character
+    decoderBuffer = (decoderBuffer << 6) | (c & 0x3F);
+    if (--decoderState)
+      return 0; // More bytes to come
+    return (decoderBuffer > 0xFFFF) ? 0 : decoderBuffer;
+  }
+  if ((c & 0xE0) == 0xC0) { // Start of a 2-byte character
+    decoderBuffer = c & 0x1F;
+    decoderState = 1;
+  } else if ((c & 0xF0) == 0xE0) { // 3 bytes
+    decoderBuffer = c & 0x0F;
+    decoderState = 2;
+  } else if ((c & 0xF8) == 0xF0) { // 4 bytes, above U+FFFF
+    decoderBuffer = c & 0x07;
+    decoderState = 3;
+  } else { // Not valid in UTF-8
+    decoderState = 0;
+  }
+  return 0;
+}
+
 /**************************************************************************/
 /*!
     @brief  Print one byte/character of data, used to support print()
-    @param  c  The 8-bit ascii character to write
+    @param  data  The next byte of text, ascii or UTF-8 with utf8() on
 */
 /**************************************************************************/
-size_t Adafruit_GFX::write(uint8_t c) {
-  if (!gfxFont) { // 'Classic' built-in font
+size_t Adafruit_GFX::write(uint8_t data) {
+  uint16_t c = data;
+  if (_utf8) {
+    c = decodeUTF8(data);
+    if (c == 0)
+      return 1; // Partial or invalid UTF-8, nothing to draw yet
+  }
 
+  if (!gfxFont) { // 'Classic' built-in font
+    if (c > 255)
+      return 1;                   // Stop 16 bit characters
     if (c == '\n') {              // Newline?
       cursor_x = 0;               // Reset x to zero,
       cursor_y += textsize_y * 8; // advance y one line
@@ -1755,10 +1809,10 @@ void Adafruit_GFX::setFont(const GFXfont *f) {
             Broke this out as it's used by both the PROGMEM- and RAM-resident
             getTextBounds() functions.
     @param  c     The ASCII character in question
-    @param  x     Pointer to x location of character. Value is modified by
-                  this function to advance to next character.
-    @param  y     Pointer to y location of character. Value is modified by
-                  this function to advance to next character.
+    @param  x     Pointer to x cursor position of character. Value is modified
+                  by this function to advance to next character.
+    @param  y     Pointer to y cursor position of character. Value is modified
+                  by this function to advance to next character.
     @param  minx  Pointer to minimum X coordinate, passed in to AND returned
                   by this function -- this is used to incrementally build a
                   bounding rectangle for a string.
@@ -1767,9 +1821,8 @@ void Adafruit_GFX::setFont(const GFXfont *f) {
     @param  maxy  Pointer to maximum Y coord, passed in AND returned.
 */
 /**************************************************************************/
-void Adafruit_GFX::charBounds(unsigned char c, int16_t *x, int16_t *y,
-                              int16_t *minx, int16_t *miny, int16_t *maxx,
-                              int16_t *maxy) {
+void Adafruit_GFX::charBounds(uint16_t c, int16_t *x, int16_t *y, int16_t *minx,
+                              int16_t *miny, int16_t *maxx, int16_t *maxy) {
 
   if (gfxFont) {
 
@@ -1811,7 +1864,7 @@ void Adafruit_GFX::charBounds(unsigned char c, int16_t *x, int16_t *y,
       *x = 0;               // Reset x to zero,
       *y += textsize_y * 8; // advance y one line
       // min/max x/y unchanged -- that waits for next 'normal' character
-    } else if (c != '\r') { // Normal char; ignore carriage returns
+    } else if ((c != '\r') && (c <= 255)) { // Skip CR, as write() does
       if (wrap && ((*x + textsize_x * 6) > _width)) { // Off right?
         *x = 0;                                       // Reset x to zero,
         *y += textsize_y * 8;                         // advance y one line
@@ -1834,28 +1887,92 @@ void Adafruit_GFX::charBounds(unsigned char c, int16_t *x, int16_t *y,
 /**************************************************************************/
 /*!
     @brief  Helper to determine size of a string with current font/size.
-            Pass string and a cursor position, returns UL corner and W,H.
-    @param  str  The ASCII string to measure
-    @param  x    The current cursor X
-    @param  y    The current cursor Y
-    @param  x1   The boundary X coordinate, returned by function (may be NULL)
-    @param  y1   The boundary Y coordinate, returned by function (may be NULL)
-    @param  w    The boundary width, returned by function (may be NULL)
-    @param  h    The boundary height, returned by function (may be NULL)
+            Pass string and a cursor position, returns UL corner, baseline Y,
+            and W,H.
+    @param  str  ASCII string to measure
+    @param  x    Starting cursor X (left side, first character)
+    @param  y    Starting cursor Y (on baseline, first character)
+    @param  x1   Left text boundary X coordinate, returned by function
+                 (may be NULL)
+    @param  y1   Top text boundary Y coordinate, returned by function
+                 (may be NULL)
+    @param  w    Text boundary width, returned by function (may be NULL)
+    @param  h    Text boundary height, returned by function (may be NULL)
+    @param  xF   Ending cursor X (right side of baseline, last char), if not
+                 NULL
+    @param  yF   Ending cursor Y (on baseline, last char), returned if not NULL
+    @note        The values of (x, y) on call to this function actually don't
+                 matter to it; they are simply incremented past the string
+                 bounds. However, they COULD BE the CURSOR POSITION used in a
+                 call to setCursor(). More often, the reason for calling this
+                 function is to get the text size so that the starting cursor
+                 position can be adjusted (e.g. for center alignment), so the
+                 cursor position is unknown when this function is called, and
+                 (x, y) can really just be arbitrary values.
+                 Since the returned (x1, y1) values are the coords of the upper
+                 left corner of the text boundary box, then the correct CURSOR
+                 position to use with setCursor() when printing the text, if
+                 the upper-left corner of the text is to be at position (X1,Y1)
+                 (which may or may not equal the (x, y) arguments to this
+                 function), is:
+                      (X1+x-x1, Y1+y-y1)
+                 Suppose (x, y) are indeed set to (X1, Y1) when calling this
+                 function. In that case (x-x1) and (y-y1) will evaluate to a
+                 small positive or negative integer, possibly 0 but not always
+                 0, and adding that small integer to X1 and Y1 will move them
+                 slightly so they can be used in a call to setCursor(). The
+                 cursor position is NOT the upper-left corner of the next
+                 character to be printed. Rather, it is a position on the TEXT
+                 BASELINE (bottom of characters that don't have descenders on
+                 them), used to align the character font data. (y-y1) will
+                 almost always be a positive value that is the distance from
+                 the top of the text (y1) to the text baseline. Note that the
+                 text baseline is NOT Y1+h, because h includes the full string
+                 height including descenders on characters.
+                 If instead of the above setting, the cursor position for
+                 displaying the string is set to (X1, Y1+h), the text will be
+                 shifted left or right slightly when the first character starts
+                 slightly left or right of the cursor position (which some
+                 characters do), and the text will be shifted up if it contains
+                 any characters with descenders that extend below the baseline.
+                 The optional arguments xF and yF provide a way to discover
+                 where to start adding more characters after the string, if
+                 desired. The final cursor position is returned in (xF, yF).
+                 This is NOT the same as (x1+w, y1+h). Instead, XF might be
+                 slightly more or less than that, while yF is probably the same
+                 as the y value given at the start (unless there was text
+                 wrapping). The final CURSOR position to use to print additional
+                 text after the string, if the upper-left corner of the text is
+                 at position (X1, Y1), is:
+                      (X1+xF-x1, Y1+yF-y1)
+                 The position of the lower-right corner of the bounding box,
+                 (X2, Y2), is of course:
+                      (X1+w, Y1+h)
+                 If another character is printed after the string, using the
+                 starting cursor position (X1+xF-x1, Y1+yF-y1), and that new
+                 character has top-left bound box offset (dX, dY) and width
+                 W and height H, then the new lower-right corner of the bounding
+                 box (X2, Y2) is:
+                      (X1+xF-x1+dX+W, Y1+yF-y1+max(0, dY+H))
+                 and so the new total text string width and height are:
+                      new w = xF-x1+dX+W = new X2 - X1
+                      new h = yF-y1+max(0, dY+H) = new Y2 - Y1
 */
 /**************************************************************************/
 void Adafruit_GFX::getTextBounds(const char *str, int16_t x, int16_t y,
                                  int16_t *x1, int16_t *y1, uint16_t *w,
-                                 uint16_t *h) {
+                                 uint16_t *h, int16_t *xF, int16_t *yF) {
 
-  uint8_t c; // Current character
+  uint16_t c; // Current character
   int16_t minx = 0x7FFF, miny = 0x7FFF, maxx = -1, maxy = -1; // Bound rect
   // Bound rect is intentionally initialized inverted, so 1st char sets it
 
   int16_t bx = x, by = y;  // Initial position is value passed in
   uint16_t bw = 0, bh = 0; // Initial size is zero
 
-  while ((c = *str++)) {
+  while ((c = (uint8_t)*str++)) {
+    if (_utf8 && !(c = decodeUTF8(c)))
+      continue; // Partial or invalid UTF-8, nothing to measure yet
     // charBounds() modifies x/y to advance for each character,
     // and min/max x/y are updated to incrementally build bounding rect.
     charBounds(c, &x, &y, &minx, &miny, &maxx, &maxy);
@@ -1879,26 +1996,38 @@ void Adafruit_GFX::getTextBounds(const char *str, int16_t x, int16_t y,
     *w = bw;
   if (h)
     *h = bh;
+
+  // If xF and yF arguments provided, return final cursor x and y position.
+  if (xF)
+    *xF = x;
+  if (yF)
+    *yF = y;
 }
 
 /**************************************************************************/
 /*!
     @brief    Helper to determine size of a string with current font/size. Pass
    string and a cursor position, returns UL corner and W,H.
-    @param    str    The ascii string to measure (as an arduino String() class)
-    @param    x      The current cursor X
-    @param    y      The current cursor Y
-    @param    x1     The boundary X coordinate, set by function (may be NULL)
-    @param    y1     The boundary Y coordinate, set by function (may be NULL)
-    @param    w      The boundary width, set by function (may be NULL)
-    @param    h      The boundary height, set by function (may be NULL)
+    @param    str     The ascii string to measure (as an arduino String() class)
+    @param    x       The current cursor X
+    @param    y       The current cursor Y
+    @param    x1      The left boundary X coordinate, set by function
+                      (may be NULL)
+    @param    y1      The top boundary Y coordinate, set by function
+                      (may be NULL)
+    @param    w       The boundary width, set by function (may be NULL)
+    @param    h       The boundary height, set by function (may be NULL)
+    @param    xF      Ending cursor X (right side of baseline, last char), if
+                      not NULL
+    @param    yF      Ending cursor Y (on baseline, last char), returned if not
+                      NULL
 */
 /**************************************************************************/
 void Adafruit_GFX::getTextBounds(const String &str, int16_t x, int16_t y,
                                  int16_t *x1, int16_t *y1, uint16_t *w,
-                                 uint16_t *h) {
+                                 uint16_t *h, int16_t *xF, int16_t *yF) {
   if (str.length() != 0) {
-    getTextBounds(const_cast<char *>(str.c_str()), x, y, x1, y1, w, h);
+    getTextBounds(const_cast<char *>(str.c_str()), x, y, x1, y1, w, h, xF, yF);
   }
 }
 
@@ -1909,15 +2038,22 @@ void Adafruit_GFX::getTextBounds(const String &str, int16_t x, int16_t y,
     @param    str     The flash-memory ascii string to measure
     @param    x       The current cursor X
     @param    y       The current cursor Y
-    @param    x1      The boundary X coordinate, set by function (may be NULL)
-    @param    y1      The boundary Y coordinate, set by function (may be NULL)
-    @param    w      The boundary width, set by function (may be NULL)
-    @param    h      The boundary height, set by function (may be NULL)
+    @param    x1      The left boundary X coordinate, set by function
+                      (may be NULL)
+    @param    y1      The top boundary Y coordinate, set by function
+                      (may be NULL)
+    @param    w       The boundary width, set by function (may be NULL)
+    @param    h       The boundary height, set by function (may be NULL)
+    @param    xF      Ending cursor X (right side of baseline, last char), if
+                      not NULL
+    @param    yF      Ending cursor Y (on baseline, last char), returned if not
+                      NULL
 */
 /**************************************************************************/
 void Adafruit_GFX::getTextBounds(const __FlashStringHelper *str, int16_t x,
                                  int16_t y, int16_t *x1, int16_t *y1,
-                                 uint16_t *w, uint16_t *h) {
+                                 uint16_t *w, uint16_t *h, int16_t *xF,
+                                 int16_t *yF) {
   uint8_t *s = (uint8_t *)str, c;
 
   int16_t bx = x, by = y;
@@ -1925,8 +2061,11 @@ void Adafruit_GFX::getTextBounds(const __FlashStringHelper *str, int16_t x,
 
   int16_t minx = _width, miny = _height, maxx = -1, maxy = -1;
 
-  while ((c = pgm_read_byte(s++)))
-    charBounds(c, &x, &y, &minx, &miny, &maxx, &maxy);
+  while ((c = pgm_read_byte(s++))) {
+    uint16_t code = _utf8 ? decodeUTF8(c) : c;
+    if (code)
+      charBounds(code, &x, &y, &minx, &miny, &maxx, &maxy);
+  }
 
   if (maxx >= minx) {
     bx = minx;
@@ -1946,6 +2085,12 @@ void Adafruit_GFX::getTextBounds(const __FlashStringHelper *str, int16_t x,
     *w = bw;
   if (h)
     *h = bh;
+
+  // If xF and yF arguments provided, return final cursor x and y position.
+  if (xF)
+    *xF = x;
+  if (yF)
+    *yF = y;
 }
 
 /**************************************************************************/

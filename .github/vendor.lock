@@ -96,8 +96,8 @@ assets/ddlc-theme.js rokokol/ddlc-themes dist/ddlc-theme.js b06ac2320866c090f467
 assets/ddlc-cloud.js rokokol/ddlc-themes dist/ddlc-cloud.js b06ac2320866c090f467f98e510b4e6a15d6d74b 981b9b58d7b5be7a61f2b7b4ab06c6d3b5a9fdf8
 assets/DepartureMono-Regular.woff2 rokokol/ddlc-themes dist/DepartureMono-Regular.woff2 b06ac2320866c090f467f98e510b4e6a15d6d74b b4a23dc1dad1c934005d0862e62c0294636afb08
 assets/DepartureMono-LICENSE.txt rokokol/ddlc-themes dist/DepartureMono-LICENSE.txt b06ac2320866c090f467f98e510b4e6a15d6d74b de52476183807bbfc04e8ae7bced1dc9cbcbfd2f
-test/libs/vendor/Adafruit-GFX-Library/Adafruit_GFX.cpp adafruit/Adafruit-GFX-Library src/Adafruit_GFX.cpp f256ef6b0f248711a0cd354be0da5ccd224808c3 987f1b1f91430a6df631d32e7ed5442cdaa03618
-test/libs/vendor/Adafruit-GFX-Library/Adafruit_GFX.h adafruit/Adafruit-GFX-Library src/Adafruit_GFX.h f256ef6b0f248711a0cd354be0da5ccd224808c3 b85204b172ba6ad51ac6ef3e543aee4c17be58a2
+test/libs/vendor/Adafruit-GFX-Library/Adafruit_GFX.cpp adafruit/Adafruit-GFX-Library src/Adafruit_GFX.cpp 249bc2b105bdeb0022f7e4762e77a38e94aa0d7b fab8b74a889f5a970ff6bf89e7f4e979353aaa83
+test/libs/vendor/Adafruit-GFX-Library/Adafruit_GFX.h adafruit/Adafruit-GFX-Library src/Adafruit_GFX.h 249bc2b105bdeb0022f7e4762e77a38e94aa0d7b 06bc1d89b57253fa291f73e0af86fbedeccca774
 test/libs/vendor/Adafruit-GFX-Library/gfxfont.h adafruit/Adafruit-GFX-Library src/gfxfont.h 301b1d1cdef5f12e896a1423211e4475f81e0cff 175bad637ac214d8495a16758ded61b76ba324ff
 test/libs/vendor/Adafruit-GFX-Library/glcdfont.c adafruit/Adafruit-GFX-Library src/glcdfont.c 301b1d1cdef5f12e896a1423211e4475f81e0cff 535da3a396867b55e88dcee7c806ec83f43bd9f3
 assets/glcdfont.c adafruit/Adafruit-GFX-Library src/glcdfont.c 301b1d1cdef5f12e896a1423211e4475f81e0cff 535da3a396867b55e88dcee7c806ec83f43bd9f3
