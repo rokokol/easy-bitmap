@@ -73,13 +73,13 @@ test/libs/vendor/u8g2/csrc/u8g2_cleardisplay.c olikraus/u8g2 csrc/u8g2_cleardisp
 test/libs/vendor/u8g2/csrc/u8g2_font.c olikraus/u8g2 csrc/u8g2_font.c d6c8499c5f2707cac8eccd09fd8f677d12b17977 5efe7ad0e9a2dcc4a1cd87028d5daec2e4ef6d00
 test/libs/vendor/u8g2/csrc/u8g2_hvline.c olikraus/u8g2 csrc/u8g2_hvline.c 8d8be1800732fecaa37c0dd02774396ae18c4ec8 afdb73d9c84ea2139433a3ed5c314b5a49972fe4
 test/libs/vendor/u8g2/csrc/u8g2_intersection.c olikraus/u8g2 csrc/u8g2_intersection.c d6c8499c5f2707cac8eccd09fd8f677d12b17977 7079eea434a0a06e6261b7e69fdbc3d45a0cc1ac
-test/libs/vendor/u8g2/csrc/u8g2_kerning.c olikraus/u8g2 csrc/u8g2_kerning.c d6c8499c5f2707cac8eccd09fd8f677d12b17977 f42f209886c9a04ff6c24c06bfd8fb7ec04649de
+test/libs/vendor/u8g2/csrc/u8g2_kerning.c olikraus/u8g2 csrc/u8g2_kerning.c 761f68c0858aa370b4361d81ab8c4c452e76582e 0cf4c31e9b166b4cb00a11d22a679baadf30e427
 test/libs/vendor/u8g2/csrc/u8g2_ll_hvline.c olikraus/u8g2 csrc/u8g2_ll_hvline.c d6c8499c5f2707cac8eccd09fd8f677d12b17977 72d7c0c85537b530d16092353d82f655456cbf88
 test/libs/vendor/u8g2/csrc/u8g2_setup.c olikraus/u8g2 csrc/u8g2_setup.c d6c8499c5f2707cac8eccd09fd8f677d12b17977 4d84a908c2d3652ddd174ca6713c9cede70a4ec0
 test/libs/vendor/u8g2/csrc/u8x8.h olikraus/u8g2 csrc/u8x8.h d6c8499c5f2707cac8eccd09fd8f677d12b17977 b731f3bd490b06aa074f186ed625263245d3122f
-test/libs/vendor/u8g2/csrc/u8x8_8x8.c olikraus/u8g2 csrc/u8x8_8x8.c d6c8499c5f2707cac8eccd09fd8f677d12b17977 7e1c873a483c027a393635d5c973b85eb10d6938
+test/libs/vendor/u8g2/csrc/u8x8_8x8.c olikraus/u8g2 csrc/u8x8_8x8.c 761f68c0858aa370b4361d81ab8c4c452e76582e 7463c027735321333ebd461b50890cd804feb08c
 test/libs/vendor/u8g2/csrc/u8x8_byte.c olikraus/u8g2 csrc/u8x8_byte.c d6c8499c5f2707cac8eccd09fd8f677d12b17977 c90a3db84e314f1ee4e4b021e08c6bc337e46920
-test/libs/vendor/u8g2/csrc/u8x8_cad.c olikraus/u8g2 csrc/u8x8_cad.c d6c8499c5f2707cac8eccd09fd8f677d12b17977 5df0525b44515b0ef0ed3eaaada656389a21e9b9
+test/libs/vendor/u8g2/csrc/u8x8_cad.c olikraus/u8g2 csrc/u8x8_cad.c 761f68c0858aa370b4361d81ab8c4c452e76582e 92d553a8b64b9cc6c92bbb805dd4ae1f0b671c65
 test/libs/vendor/u8g2/csrc/u8x8_capture.c olikraus/u8g2 csrc/u8x8_capture.c d6c8499c5f2707cac8eccd09fd8f677d12b17977 78014e8473539a0ab655e4d16d683d7b55bb0a77
 test/libs/vendor/u8g2/csrc/u8x8_display.c olikraus/u8g2 csrc/u8x8_display.c d6c8499c5f2707cac8eccd09fd8f677d12b17977 d1279b69ac06926a42d0d3544956fc3557d4666d
 test/libs/vendor/u8g2/csrc/u8x8_gpio.c olikraus/u8g2 csrc/u8x8_gpio.c d6c8499c5f2707cac8eccd09fd8f677d12b17977 b89a88a123de46c2eed450601a172f02519f9f1a
